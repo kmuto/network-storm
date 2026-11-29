@@ -1,0 +1,104 @@
+services:
+  sim-ping:
+    build:
+      context: ./ping
+      dockerfile: Dockerfile
+    image: network-storm/sim-ping:local
+    working_dir: /work/ping
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    volumes:
+      - ./ping:/work/ping
+    environment:
+      SIM_PING_IFACE: ${SIM_PING_IFACE:-eno1}
+      SIM_PING_NET: ${SIM_PING_NET:-10.0.0.0/22}
+      SIM_PING_CSV: ${SIM_PING_CSV:-delays_test_10.csv}
+    restart: unless-stopped
+
+  snmpstorm:
+    build:
+      context: ./snmpstorm
+      dockerfile: Dockerfile
+    image: network-storm/snmpstorm:local
+    working_dir: /work/snmpstorm
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./snmpstorm:/work/snmpstorm
+    environment:
+      SNMPSTORM_IFACE: ${SNMPSTORM_IFACE:-eno1}
+      SNMPSTORM_CSV: ${SNMPSTORM_CSV:-snmp_config_test_10.csv}
+      SNMPSTORM_PORT: ${SNMPSTORM_PORT:-1611}
+      SNMPSTORM_HOTSPOT_ENABLED: ${SNMPSTORM_HOTSPOT_ENABLED:-true}
+      SNMPSTORM_HOTSPOT_PRIMARY_BOOST: ${SNMPSTORM_HOTSPOT_PRIMARY_BOOST:-260}
+      SNMPSTORM_HOTSPOT_SECONDARY_BOOST: ${SNMPSTORM_HOTSPOT_SECONDARY_BOOST:-120}
+    restart: unless-stopped
+
+  ping-client:
+    build:
+      context: ./ping-client
+      dockerfile: Dockerfile
+    image: network-storm/ping-client:local
+    cap_add:
+      - NET_ADMIN
+    environment:
+      SIM_PING_NET: ${SIM_PING_NET:-10.0.0.0/22}
+      SIMULATOR_HOST_IP: ${SIMULATOR_HOST_IP:-192.168.1.1}
+    networks:
+      test-macvlan:
+        ipv4_address: ${PING_CLIENT_IP:-192.168.1.210}
+    restart: unless-stopped
+
+  sabapingd-client:
+    build:
+      context: ./saba-client
+      dockerfile: Dockerfile
+    image: network-storm/saba-client:local
+    cap_add:
+      - NET_ADMIN
+    environment:
+      SABA_BIN: /work/binary/sabapingd
+      SABA_CONFIG: ${SABAPINGD_CONFIG:-/work/sabapingd.yml}
+      MACKEREL_APIKEY: ${MACKEREL_APIKEY:-}
+      SIM_PING_NET: ${SIM_PING_NET:-10.0.0.0/22}
+      SIMULATOR_HOST_IP: ${SIMULATOR_HOST_IP:-192.168.1.2}
+    volumes:
+      - .:/work:ro
+    networks:
+      test-macvlan:
+        ipv4_address: ${SABAPINGD_CLIENT_IP:-192.168.1.211}
+    restart: unless-stopped
+
+  sabatrafficd-client:
+    build:
+      context: ./saba-client
+      dockerfile: Dockerfile
+    image: network-storm/saba-client:local
+    cap_add:
+      - NET_ADMIN
+    environment:
+      SABA_BIN: /work/binary/sabatrafficd
+      SABA_CONFIG: ${SABATRAFFICD_CONFIG:-/work/sabatrafficd.yml}
+      MACKEREL_APIKEY: ${MACKEREL_APIKEY:-}
+      SIM_PING_NET: ${SIM_PING_NET:-10.0.0.0/22}
+      SIMULATOR_HOST_IP: ${SIMULATOR_HOST_IP:-192.168.1.2}
+    volumes:
+      - .:/work:ro
+    networks:
+      test-macvlan:
+        ipv4_address: ${SABATRAFFICD_CLIENT_IP:-192.168.1.212}
+    restart: unless-stopped
+
+networks:
+  test-macvlan:
+    driver: macvlan
+    driver_opts:
+      parent: ${MACVLAN_PARENT_IFACE:-eno1}
+    ipam:
+      config:
+        - subnet: ${MACVLAN_SUBNET:-192.168.1.0/24}
+          gateway: ${MACVLAN_GATEWAY:-192.168.1.254}

@@ -5,6 +5,7 @@
 # 第1引数: 書き出す設定ファイル名
 # 第2引数: サービス名。省略するとswitches
 # 第3引数: ロール名。省略するとtokyo
+# 第4引数: ID指定モード。host-id(既定) または custom-identifier
 require 'json'
 require 'ipaddr'
 
@@ -12,6 +13,12 @@ require 'ipaddr'
 CONFIG_FILE = ARGV[0]
 SERVICE_NAME = ARGV[1] ? ARGV[1] : 'switches' # 対象のサービス名
 ROLE_NAME = ARGV[2] ? ARGV[2] : 'tokyo' # 対象のロール名
+IDENTIFIER_MODE = ARGV[3] ? ARGV[3] : 'host-id'
+
+unless %w[host-id custom-identifier].include?(IDENTIFIER_MODE)
+  puts "Error: 第4引数は host-id または custom-identifier を指定してください。（現在: #{IDENTIFIER_MODE}）"
+  exit
+end
 
 unless ENV['MACKEREL_APIKEY']
   puts 'Error: MACKEREL_APIKEY 環境変数付きで実行してください。'
@@ -56,7 +63,12 @@ File.open(CONFIG_FILE, 'wb') do |f|
     ip_address = name.sub(/^sw/, '')
 
     # YAML形式で出力
-    f.puts "- host-id: #{host_id}"
+    f.puts '-'
+    if IDENTIFIER_MODE == 'custom-identifier'
+      f.puts "  custom-identifier: sw#{ip_address}"
+    else
+      f.puts "  host-id: #{host_id}"
+    end
     f.puts "  hostname: sw#{ip_address}"
     f.puts "  host: #{ip_address}"
     f.puts '  port: 1611'
